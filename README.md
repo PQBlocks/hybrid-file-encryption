@@ -1,5 +1,8 @@
 # pqblocks-files
 
+[![PyPI version](https://img.shields.io/pypi/v/pqblocks-files.svg)](https://pypi.org/project/pqblocks-files/)
+[![Docs](https://img.shields.io/badge/docs-pqblocks.github.io-059669.svg)](https://pqblocks.github.io/packages/files/)
+
 Hybrid post-quantum file encryption for Python and the command line: ML-KEM-768 plus X25519 key encapsulation, with the payload sealed in 64 KiB ChaCha20-Poly1305 chunks (the `pfsh` v1 file format).
 Use it to encrypt files or byte strings to one or more recipients' public keys so that a future quantum computer, or a break of either primitive alone, does not expose them.
 Implements NIST FIPS 203 (ML-KEM-768, via liboqs), RFC 7748 (X25519), RFC 8439 (ChaCha20-Poly1305) and RFC 5869 (HKDF). **Tested against official NIST test vectors.**
@@ -105,3 +108,8 @@ See [SECURITY_NOTES.md](SECURITY_NOTES.md) and [SECURITY.md](SECURITY.md). Not i
 ## Part of PQBlocks
 
 [PQBlocks](https://github.com/PQBlocks) builds open, tested building blocks for the post-quantum transition. This package is its hybrid file-encryption tool.
+
+## Package Links
+
+- Package Registry: [PyPI (`pqblocks-files`)](https://pypi.org/project/pqblocks-files/)
+- Documentation: [PQBlocks Docs](https://pqblocks.github.io/packages/files/)
