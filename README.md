@@ -34,6 +34,50 @@ assert decrypt(blob, keypair) == b"quarterly numbers"   # refuses classical-only
 - **Honest limits:** see Limitations and [SECURITY_NOTES.md](SECURITY_NOTES.md). The open medium-severity items are listed there.
 - **Licence:** Apache-2.0.
 
+## Architecture
+
+```mermaid
+flowchart TD
+    Caller["Python API / pqblocks-files CLI (cli.py)"] --> Keys["Key Management (keys.py: Bech32 pub, scrypt + ChaCha20 key)"]
+    Caller --> EncryptMod["File Framing (encrypt.py: encrypt, decrypt, decrypt_with_mode)"]
+    EncryptMod --> Header["Header Codec (header.py: pfsh-encryption.org/v1 + HMAC-SHA256)"]
+    EncryptMod --> Chunker["Payload Chunker (chunker.py: 64 KiB frames + 12B counter nonce)"]
+    Header --> KEM["Hybrid KEM (kem.py: hybrid_encap / hybrid_decaps)"]
+    KEM -->|"ctypes + version check (0.15 / 0.16)"| LibOQS["liboqs (ML-KEM-768: 1184B pk, 1088B ct)"]
+    KEM -->|"pyca/cryptography"| X25519["X25519 + HKDF-SHA256 (info='pfsh-hybrid')"]
+    Chunker --> AE["AEAD Layer (ae.py: HKDF-SHA256 + ChaCha20-Poly1305)"]
+```
+
+```mermaid
+sequenceDiagram
+    participant App as "Caller / CLI"
+    participant Enc as "encrypt.py (pfsh v1)"
+    participant Hdr as "header.py & kem.py"
+    participant AE as "chunker.py & ae.py"
+
+    App->>Enc: "encrypt(plaintext, recipients)"
+    Enc->>Enc: "Generate 16B file_key via os.urandom(16)"
+    loop "For each Recipient"
+        Enc->>Hdr: "hybrid_encap(recipient) -> K_hybrid, C_x25519, C_mlkem"
+        Hdr->>Hdr: "wrap_key = HKDF-SHA256(K_hybrid, info='wrap')"
+        Hdr->>Hdr: "Wrap file_key with ChaCha20-Poly1305 -> stanza"
+    end
+    Hdr-->>Enc: "Version line + stanzas + 16B HMAC-SHA256 header MAC"
+    Enc->>AE: "_chunk(plaintext, file_key)"
+    AE->>AE: "Derive per-chunk key HKDF-SHA256(file_key, salt=nonce, info='payload')"
+    AE-->>Enc: "64 KiB ChaCha20-Poly1305 chunks + END_MARKER"
+    Enc-->>App: "Complete pfsh v1 bytes"
+
+    App->>Enc: "decrypt_with_mode(pfsh_bytes, keypair, require_pq=True)"
+    Enc->>Hdr: "Extract stanzas, unwrap file_key, verify 16B header MAC"
+    alt "Opened via classical-only stanza while require_pq=True"
+        Enc-->>App: "Raise ClassicalOnlyRejected"
+    else "Hybrid stanza verified and header MAC matches"
+        Enc->>AE: "Check monotonic counter + 0x01 final flag + decrypt chunks"
+        AE-->>App: "DecryptResult(plaintext, mode='hybrid')"
+    end
+```
+
 ## Usage
 
 ### Library
